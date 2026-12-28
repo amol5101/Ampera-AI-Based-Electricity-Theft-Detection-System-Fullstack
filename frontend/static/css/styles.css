@@ -1004,6 +1004,18 @@ html, body {
   .inspector-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 600px) {
+  .sidebar { padding: 14px; gap: 14px; }
+  .workspace { padding: 14px 12px 24px; gap: 12px; }
+  .page-title { font-size: 1.15rem; }
+  .topbar-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+  .tab-bar { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab-btn { white-space: nowrap; padding: 9px 12px; font-size: 0.82rem; }
+  .chart-box { height: 270px; }
+  .chart-tall { height: 300px; }
+  .pagination-bar { flex-wrap: wrap; gap: 8px; }
+}
+
 /* Print stylesheet for Field Inspection Brief */
 @media print {
   .sidebar, .topbar, .kpi-grid, .eval-drawer, .tab-bar, .no-print, .toast-stack, .loading-overlay {
