@@ -1016,6 +1016,34 @@ html, body {
   .pagination-bar { flex-wrap: wrap; gap: 8px; }
 }
 
+.dashboard-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty-state h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--slate-900);
+}
+
+.empty-state p {
+  margin: 0;
+  max-width: 460px;
+  color: var(--slate-500);
+}
+
+
 /* Print stylesheet for Field Inspection Brief */
 @media print {
   .sidebar, .topbar, .kpi-grid, .eval-drawer, .tab-bar, .no-print, .toast-stack, .loading-overlay {

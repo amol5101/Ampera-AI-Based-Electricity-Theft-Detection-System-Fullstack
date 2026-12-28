@@ -53,9 +53,6 @@
           <span class="drop-title" id="dropTitle">Upload Smart-Meter CSV</span>
           <span class="drop-hint">CONS_NO optional · FLAG ignored as input</span>
         </div>
-        <button type="button" id="runDemoBtn" class="btn btn-secondary btn-full">
-          Load Held-Out SGCC Sample (300)
-        </button>
       </section>
 
       <section class="sidebar-group model-card">
@@ -81,7 +78,7 @@
       <header class="topbar">
         <div>
           <h2 class="page-title">Smart-Meter Consumption &amp; Theft Screening</h2>
-          <p class="page-subtitle" id="activeSourceLabel">Ready — load the held-out SGCC sample or upload a CSV file.</p>
+          <p class="page-subtitle" id="activeSourceLabel">Ready — upload a smart-meter CSV file to begin screening.</p>
         </div>
         <div class="topbar-actions">
           <span class="source-pill" id="dateSpanBadge">—</span>
@@ -90,6 +87,19 @@
           </button>
         </div>
       </header>
+
+      <!-- Shown before a CSV is uploaded -->
+      <section class="card empty-state no-print" id="emptyState">
+        <h3>No Smart-Meter Dataset Loaded</h3>
+        <p>Upload a smart-meter consumption CSV to run theft screening, view fleet charts, and inspect flagged meters.</p>
+        <button type="button" id="emptyUploadBtn" class="btn btn-primary">
+          Upload Smart-Meter CSV
+        </button>
+        <span class="card-meta">Daily kWh columns required · CONS_NO optional · FLAG ignored as model input</span>
+      </section>
+
+      <!-- Hidden until a CSV is scored -->
+      <div id="dashboardContent" class="dashboard-content hidden">
 
       <!-- KPI Strip -->
       <section class="kpi-grid" aria-label="Summary metrics">

@@ -56,7 +56,6 @@ function setLoading(isLoading, text = "Scoring smart meters…") {
   state.isBusy = isLoading;
   el("loadingText").textContent = text;
   el("loadingOverlay").classList.toggle("hidden", !isLoading);
-  el("runDemoBtn").disabled = isLoading;
   el("csvInput").disabled = isLoading;
 }
 
@@ -224,6 +223,8 @@ function populateMeterSelect(items, totalCount, selectedId = null) {
 /* Apply Compact Summary Payload                                      */
 /* ------------------------------------------------------------------ */
 async function applySummary(payload, preserveMeter = false) {
+  el("emptyState")?.classList.add("hidden");
+  el("dashboardContent")?.classList.remove("hidden");
   state.summary = payload;
   state.dropdownMeters = payload.dropdown_meters || [];
   if (!preserveMeter) state.page = 1;
@@ -472,10 +473,11 @@ function wireEvents() {
     state.thresholdTimer = setTimeout(() => handleRethreshold(val), 120);
   });
 
-  el("runDemoBtn").addEventListener("click", handleLoadDemo);
-
   const dropzone = el("dropzone");
   const csvInput = el("csvInput");
+  el("emptyUploadBtn")?.addEventListener("click", () => {
+    if (!state.isBusy) csvInput.click();
+  });
   dropzone.addEventListener("click", () => {
     if (!state.isBusy) csvInput.click();
   });
@@ -585,9 +587,6 @@ async function init() {
   try {
     const info = await fetchModelInfo();
     renderModelInfo(info);
-    if (info.demo_available) {
-      await handleLoadDemo();
-    }
   } catch (err) {
     el("modelName").textContent = "Unavailable";
     showToast(`Failed to connect to Ampera API: ${err.message}`, "error");
