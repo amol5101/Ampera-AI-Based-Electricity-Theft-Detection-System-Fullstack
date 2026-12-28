@@ -9,4 +9,4 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: AMPERA_MAX_UPLOAD_MB
-        value: "50"
+        value: "250"
