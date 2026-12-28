@@ -1,0 +1,12 @@
+# Render Blueprint — Free Web Service (512 MB RAM, 0.1 CPU, spins down after 15 min idle)
+services:
+  - type: web
+    name: ampera-theft-detection
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt -r requirements-web.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: AMPERA_MAX_UPLOAD_MB
+        value: "50"

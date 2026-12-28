@@ -1,0 +1,26 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Raw dataset & large predictions (do not push)
+data/raw/*.csv
+data/raw/*.zip
+data/processed/test_predictions.csv
+
+# Keep deployment model & demo sample
+!models/theft_model.joblib
+!data/processed/demo_sample.csv
+!data/processed/model_comparison.csv
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+
+ampera_cases.db

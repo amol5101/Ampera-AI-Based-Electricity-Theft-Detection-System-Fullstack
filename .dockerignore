@@ -1,0 +1,15 @@
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.git/
+.gitignore
+.pytest_cache/
+data/raw/*.csv
+data/raw/*.zip
+data/processed/test_predictions.csv
+*.db
+.vscode/
+.DS_Store
+Thumbs.db

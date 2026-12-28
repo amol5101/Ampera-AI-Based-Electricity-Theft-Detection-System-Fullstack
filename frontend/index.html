@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ampera — AI-Based Electricity Theft Detection</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <!-- Explicit Plotly.js v4 CDN (avoids frozen legacy plotly-latest v1.58.5) -->
+  <script src="https://cdn.plot.ly/plotly-4.1.1.min.js" charset="utf-8"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#1E3A5F"></rect>
+          <path d="M5 17h5l3-8 4 14 3-6h7" fill="none" stroke="#F8FAFC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <div>
+          <h1 class="brand-name">Ampera</h1>
+          <p class="brand-tagline">AI-Based Electricity Theft Detection</p>
+        </div>
+      </div>
+
+      <section class="sidebar-group">
+        <div class="group-header">
+          <label for="thresholdSlider" class="group-label">RISK THRESHOLD</label>
+          <span class="threshold-pill" id="thresholdValue">0.70</span>
+        </div>
+        <input
+          type="range"
+          id="thresholdSlider"
+          class="slider"
+          min="0.05"
+          max="0.95"
+          step="0.01"
+          value="0.70"
+        />
+        <div class="slider-scale">
+          <span>0.05 (High recall)</span>
+          <span>0.95 (High precision)</span>
+        </div>
+      </section>
+
+      <section class="sidebar-group">
+        <span class="group-label">DATA SOURCE</span>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload smart-meter CSV">
+          <input type="file" id="csvInput" accept=".csv,text/csv" hidden />
+          <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span class="drop-title" id="dropTitle">Upload Smart-Meter CSV</span>
+          <span class="drop-hint">CONS_NO optional · FLAG ignored as input</span>
+        </div>
+        <button type="button" id="runDemoBtn" class="btn btn-secondary btn-full">
+          Load Held-Out SGCC Sample (300)
+        </button>
+      </section>
+
+      <section class="sidebar-group model-card">
+        <span class="group-label">ACTIVE MODEL</span>
+        <div class="model-name" id="modelName">Loading…</div>
+        <div class="model-meta" id="modelMeta">—</div>
+        <div class="mini-metrics" id="miniMetrics"></div>
+        <button type="button" id="openBenchmarkBtn" class="btn btn-ghost btn-full">
+          View Model Benchmark
+        </button>
+      </section>
+
+      <footer class="sidebar-footer">
+        <a href="/docs" target="_blank" rel="noopener" class="doc-link">API Reference (/docs)</a>
+        <p class="disclaimer">
+          Scores are anomaly screening signals to prioritise field inspection, not legal proof of theft.
+        </p>
+      </footer>
+    </aside>
+
+    <!-- Main workspace -->
+    <main class="workspace">
+      <header class="topbar">
+        <div>
+          <h2 class="page-title">Smart-Meter Consumption &amp; Theft Screening</h2>
+          <p class="page-subtitle" id="activeSourceLabel">Ready — load the held-out SGCC sample or upload a CSV file.</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="source-pill" id="dateSpanBadge">—</span>
+          <button type="button" id="exportFlaggedTop" class="btn btn-primary" disabled>
+            Export Flagged CSV
+          </button>
+        </div>
+      </header>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <article class="kpi-card">
+          <span class="kpi-label">Meters Analysed</span>
+          <strong class="kpi-value" id="kpiTotal">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Flagged for Inspection</span>
+          <strong class="kpi-value kpi-alert" id="kpiFlagged">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">High-Risk Priority</span>
+          <strong class="kpi-value kpi-high" id="kpiHigh">—</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Flagged Rate</span>
+          <strong class="kpi-value" id="kpiRate">—</strong>
+        </article>
+      </section>
+
+      <!-- Optional Ground-Truth Evaluation Banner (shown when FLAG column exists) -->
+      <details class="eval-drawer hidden" id="evalDrawer">
+        <summary>Ground-Truth Evaluation (FLAG column detected — excluded from model input)</summary>
+        <div class="eval-content">
+          <div class="eval-metrics" id="evalMetrics"></div>
+          <div class="cm-wrap" id="confusionMatrix"></div>
+        </div>
+      </details>
+
+      <!-- Tabs -->
+      <nav class="tab-bar" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
+          Fleet Overview
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="inspector">
+          Meter Inspector
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="queue">
+          Review Queue <span class="tab-count" id="queueTabCount">0</span>
+        </button>
+      </nav>
+
+      <!-- Tab 1: Fleet Overview -->
+      <section id="tab-overview" class="tab-panel active" role="tabpanel">
+        <div class="card tier-card">
+          <div class="card-head">
+            <h3>Risk Tier Breakdown</h3>
+            <span class="card-meta" id="tierSummaryText">—</span>
+          </div>
+          <div id="tierBar" class="chart-compact"></div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>Risk Score Distribution</h3>
+              <span class="card-meta">Vertical line marks active cutoff</span>
+            </div>
+            <div id="riskHistogram" class="chart-box"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Fleet Average Daily Consumption</h3>
+              <span class="card-meta">Chronologically sorted kWh</span>
+            </div>
+            <div id="fleetCurve" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Meter Inspector -->
+      <section id="tab-inspector" class="tab-panel" role="tabpanel">
+        <div class="card inspector-controls no-print">
+          <div class="control-row">
+            <div class="select-wrap">
+              <label for="meterSelect" class="field-label">Select Meter (highest risk first)</label>
+              <select id="meterSelect" class="input"></select>
+            </div>
+            <div class="inspector-toggles">
+              <label class="checkbox-label">
+                <input type="checkbox" id="smoothToggle" checked />
+                <span>Smooth curve</span>
+              </label>
+              <button type="button" id="printReportBtn" class="btn btn-secondary">
+                Print Field Report
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Printable Field Inspection Brief -->
+        <div class="printable-area">
+          <div class="print-only-header">
+            <h1>Ampera — Field Inspection Brief</h1>
+            <p>AI-Based Electricity Theft Detection · Screening Signal Only</p>
+          </div>
+
+          <div class="card meter-header-card">
+            <div class="meter-title-row">
+              <div>
+                <div class="field-label">CONSUMER / METER ID</div>
+                <div class="meter-id-display" id="inspMeterId">—</div>
+              </div>
+              <div id="inspTierBadge"></div>
+            </div>
+            <div class="signal-row" id="inspSignals"></div>
+            <div class="inspector-stats">
+              <div class="stat-tile">
+                <span class="stat-label">Mean Daily kWh</span>
+                <strong id="statMean">—</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Median Daily kWh</span>
+                <strong id="statMedian">—</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Zero-Usage Days</span>
+                <strong id="statZero">—</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">2nd-Half Shift</span>
+                <strong id="statShift">—</strong>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Missing Readings</span>
+                <strong id="statMissing">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Daily Consumption vs. Fleet Median</h3>
+              <span class="card-meta">Gaps indicate missing meter readings (not imputed as zero)</span>
+            </div>
+            <div id="meterCurve" class="chart-box chart-tall"></div>
+          </div>
+
+          <div class="card case-card">
+            <div class="card-head">
+              <h3>Field Inspection Case Log</h3>
+              <span class="card-meta" id="caseUpdatedAt">Stored locally in SQLite (ampera_cases.db)</span>
+            </div>
+            <form id="caseForm" class="case-form">
+              <div class="form-field">
+                <label for="caseStatus" class="field-label">Verification Status</label>
+                <select id="caseStatus" class="input">
+                  <option value="Pending Review">Pending Review</option>
+                  <option value="Field Verified - Theft">Field Verified - Theft</option>
+                  <option value="Faulty Meter">Faulty Meter</option>
+                  <option value="False Alarm">False Alarm</option>
+                </select>
+              </div>
+              <div class="form-field form-field-wide">
+                <label for="caseNotes" class="field-label">Inspector Notes</label>
+                <input
+                  type="text"
+                  id="caseNotes"
+                  class="input"
+                  maxlength="1000"
+                  placeholder="e.g., Meter seal checked, occupant relocated, follow-up visit scheduled…"
+                />
+              </div>
+              <button type="submit" class="btn btn-primary no-print" id="saveCaseBtn">
+                Save Case Note
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Review Queue -->
+      <section id="tab-queue" class="tab-panel" role="tabpanel">
+        <div class="card queue-toolbar">
+          <div class="toolbar-filters">
+            <input
+              type="search"
+              id="queueSearch"
+              class="input search-input"
+              placeholder="Search Meter ID or signal…"
+            />
+            <select id="queueScope" class="input">
+              <option value="flagged">Flagged only</option>
+              <option value="all">All meters</option>
+              <option value="with_notes">With case log</option>
+            </select>
+            <select id="queueTier" class="input">
+              <option value="all">All priorities</option>
+              <option value="High">High only</option>
+              <option value="Medium">Medium only</option>
+              <option value="Low">Low only</option>
+            </select>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" id="exportFlaggedBtn" class="btn btn-primary" disabled>
+              Export Flagged
+            </button>
+            <button type="button" id="exportAllBtn" class="btn btn-secondary" disabled>
+              Export All
+            </button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-scroll">
+            <table class="data-table" id="queueTable">
+              <thead>
+                <tr>
+                  <th data-sort="consumer_id">Meter ID</th>
+                  <th data-sort="risk_score" class="sorted-desc">Risk Score</th>
+                  <th data-sort="risk_tier">Priority</th>
+                  <th data-sort="review_status">Review Status</th>
+                  <th>Key Signals</th>
+                  <th data-sort="mean_kwh" class="num-col">Mean kWh</th>
+                  <th data-sort="zero_day_pct" class="num-col">Zero Days</th>
+                  <th data-sort="half_change_pct" class="num-col">2nd-Half Shift</th>
+                  <th>Case Log</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="queueBody">
+                <tr><td colspan="10" class="empty-cell">No dataset loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination-bar">
+            <span id="pageInfo" class="card-meta">0 meters</span>
+            <div class="page-controls">
+              <button type="button" id="prevPageBtn" class="btn btn-ghost" disabled>Previous</button>
+              <button type="button" id="nextPageBtn" class="btn btn-ghost" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="main-footer no-print">
+        Ampera · Trained on the public SGCC benchmark (Zheng et al., <em>IEEE TII</em>, 2018) ·
+        Screening signals only; always verify flagged meters with billing records and field inspection.
+      </footer>
+    </main>
+  </div>
+
+  <!-- Model Benchmark Modal -->
+  <div class="modal-backdrop hidden" id="benchmarkModal" role="dialog" aria-modal="true" aria-labelledby="benchmarkTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="benchmarkTitle">Validation Model Benchmark</h3>
+        <button type="button" id="closeBenchmarkBtn" class="icon-btn" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-note">
+          Evaluated on the held-out validation split before final test evaluation (zero leakage).
+          Missing-data ablation confirmed real consumption patterns carry the majority of signal.
+        </p>
+        <div class="table-scroll">
+          <table class="data-table" id="benchmarkTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay hidden" id="loadingOverlay" aria-live="polite">
+    <div class="spinner"></div>
+    <span id="loadingText">Scoring smart meters…</span>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-stack" id="toastStack" aria-live="assertive"></div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
